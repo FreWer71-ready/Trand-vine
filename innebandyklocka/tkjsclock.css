@@ -21,9 +21,10 @@ body { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight:
     linear-gradient(180deg, #0b0b0b, #050505);
 }
 
-.sponsor { position: absolute; mix-blend-mode: screen; }
-.sponsor-top { left: 516px; top: 91px; width: 508px; }
-.sponsor-bottom { left: 578px; top: 827px; width: 378px; }
+/* Sponsorer som bakgrundsbild → sökvägen räknas från CSS-filen (som fonts/). */
+.sponsor { position: absolute; mix-blend-mode: screen; background: no-repeat center / contain; }
+.sponsor-top { left: 516px; top: 91px; width: 508px; height: 77px; background-image: url('assets/ledventure.png'); }
+.sponsor-bottom { left: 578px; top: 827px; width: 378px; height: 93px; background-image: url('assets/mektig.png'); }
 
 /* ---------- Lagkolumner (387 bred) ---------- */
 .team { position: absolute; top: 0; width: 387px; height: 1024px; }

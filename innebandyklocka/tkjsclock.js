@@ -1,75 +1,108 @@
-/* Innebandyklocka 1536x1024 — vanilla JS, ingen jQuery.
+/* Innebandyklocka 1536x1024 — utbyte för tkjsclock.js / tkjsclock.css.
 
-   Ansluter som "Floorball Display" (alias till hockeyströmmen, samma som
-   tidigare klocka). Payloaden har hockeyns form och översätts av normalize().
+   Samma kontrakt som den fungerande klockan:
+     - konfigvariablerna timekeeper_ip / timekeeper_ws_port / timekeeper_api_port
+     - global wsinit() som ansluter som "Floorball Display" (alias till
+       hockeyströmmen) — anropas den utifrån är det ofarligt, klockan startar
+       ändå av sig själv och ansluter bara en gång
+     - samma översättning av hockeyns payload (normalize)
+   Skillnader: ingen jQuery behövs (men får gärna finnas på sidan), och
+   klockan bygger sin egen markup om den inte finns — ingen särskild
+   HTML-fil krävs, bara en sida som laddar den här filen och CSS:en.
 
-   URL-parametrar (alla valfria):
-     ?host=192.168.1.10  ?ws=9006  ?api=9007   timekeeperns adress/portar
-     ?demo                                      statisk förhandsvisning utan server
-     ?debug                                     visar anslutningsstatus nere till vänster */
+   URL-parametrar (valfria):
+     ?host=  ?ws=  ?api=   åsidosätter variablerna nedan
+     ?demo                 statisk förhandsvisning utan server
+     ?debug                visar anslutningsstatus nere till vänster */
+
+const timekeeper_ip = 'localhost';
+const timekeeper_ws_port = 9006;
+const timekeeper_api_port = 9007;
+
+const CLIENT_ID = 'Floorball Display';
 
 (() => {
-'use strict'; // IIFE: inga globala namn som kan krocka med iCasts egen sida
+'use strict'; // IIFE: inga globala namn utom ovan och wsinit
 
-/* Sekretariatets dator — där iCast/timekeepern körs. Klockan ritas på
-   skärmens dator, så "localhost" fungerar bara om båda är samma dator.
-   Ange IP här, eller i adressen med ?host=192.168.x.x */
-const TIMEKEEPER_HOST = 'localhost';
-
+const SCRIPT_BASE = document.currentScript?.src || '';
 const q = new URLSearchParams(location.search);
 const CFG = {
-  host: q.get('host') || TIMEKEEPER_HOST,
-  debug: q.has('debug'),
-  ws: q.get('ws') || 9006,
-  api: q.get('api') || 9007,
-  clientId: 'Floorball Display',
+  host: q.get('host') || timekeeper_ip,
+  ws: q.get('ws') || timekeeper_ws_port,
+  api: q.get('api') || timekeeper_api_port,
+  clientId: CLIENT_ID,
   demo: q.has('demo'),
+  debug: q.has('debug'),
   staleMs: 5000, // utan data så här länge markeras klockan som frusen
 };
 const API = `http://${CFG.host}:${CFG.api}`;
 
-/* ---------- DOM (cachas en gång) ---------- */
-const $ = (s, r = document) => r.querySelector(s);
-const board = $('#board');
-const ui = {
-  clock: $('.clock'),
-  clockLabel: $('.clock-label'),
-  periodNo: $('.period-no'),
-  team: Object.fromEntries(
-    ['home', 'away'].map((t) => {
-      const el = $(`.${t}`);
-      return [t, {
-        logo: $('.logo', el),
-        name: $('.name', el),
-        score: $('.score', el),
-        pens: [...el.querySelectorAll('.pen')],
-      }];
-    })
-  ),
-};
+let board = null; // sätts i main() när DOM finns
+let ui = null;
+let ready = false;
+let started = false;
 
-/* ---------- Skala scenen till fönstret (mobil → LED-panel) ---------- */
+/* ---------- Markup (byggs om den saknas) ---------- */
+const pensHtml = () =>
+  '<li class="pen empty"><b class="pen-no"></b><span class="pen-time"></span></li>'.repeat(3);
+
+const teamHtml = (cls) => `
+  <section class="team ${cls}">
+    <img class="logo" alt="" hidden>
+    <h2 class="name"></h2>
+    <div class="underline"></div>
+    <div class="score">0</div>
+    <div class="pen-title">UTVISNINGAR</div>
+    <ul class="pens">${pensHtml()}</ul>
+  </section>`;
+
+function buildDom() {
+  if (document.getElementById('board')) return;
+  // Äldre klockas markup (samma klassnamn) ersätts av den nya designen.
+  document.querySelectorAll('.scoreboard').forEach((e) => e.remove());
+  document.body.insertAdjacentHTML('afterbegin', `
+  <main class="scoreboard" id="board">
+    <div class="sponsor sponsor-top"></div>
+    <div class="sponsor sponsor-bottom"></div>
+    ${teamHtml('home')}
+    <section class="center">
+      <div class="period">PERIOD</div>
+      <div class="period-no">1</div>
+      <div class="clock-box">
+        <div class="clock-label">TID</div>
+        <div class="clock">--:--</div>
+      </div>
+    </section>
+    ${teamHtml('away')}
+  </main>`);
+}
+
+/* ---------- DOM-hjälpare ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+
 function scaleToWindow() {
   const s = Math.min(innerWidth / 1536, innerHeight / 1024);
   board.style.transform = `scale(${s})`;
 }
-addEventListener('resize', scaleToWindow);
-scaleToWindow();
 
 /* ---------- Anslutning ---------- */
 let lastMsg = 0;
 let wsUrl = '';
 let msgs = 0;
-
 let dbg = null;
-if (CFG.debug) {
-  dbg = document.createElement('div');
-  dbg.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:9;font:14px monospace;color:#0f0;background:#000c;padding:2px 6px';
-  document.body.appendChild(dbg);
-}
+
 function status(text) {
   console.info('[klocka]', wsUrl, text);
   if (dbg) dbg.textContent = `${wsUrl} · ${text} · ${msgs} medd.`;
+}
+
+// Samma namn som tidigare klocka. Idempotent: flera anrop ger en anslutning.
+window.wsinit = () => { if (ready) start(); };
+
+function start() {
+  if (started) return;
+  started = true;
+  connect();
 }
 
 function connect() {
@@ -133,7 +166,7 @@ function normalize(raw) {
 
 /* ---------- Tid ---------- */
 // "MM:SS.T" → "MM:SS" (tiondelar ryms inte). "HH:MM:SS" → "MM:SS" om timmar
-// är 0, annars "H:MM:SS" (fit() krymper texten) — timmar kapas aldrig tyst.
+// är 0, annars "H:MM:SS" (fitText krymper texten) — timmar kapas aldrig tyst.
 function formatTime(t) {
   const s = String(t ?? '').trim();
   const hms = s.match(/^(\d{1,2}):(\d{2}):(\d{2})$/);
@@ -194,16 +227,12 @@ function renderPenalties(rows, penalties, team) {
    har ingen logga) — lagnamnet står ändå i klartext. */
 function setLogo(img, team, teamId) {
   const url = CFG.demo
-    ? `assets/demo-${team}.png`
+    ? new URL(`assets/demo-${team}.png`, SCRIPT_BASE || location.href).href
     : teamId ? `${API}/GetTeamLogo?teamId=${encodeURIComponent(teamId)}` : '';
   if (img.dataset.src === url) return;
   img.dataset.src = url;
   img.hidden = true;
   if (url) img.src = url; else img.removeAttribute('src');
-}
-for (const t of Object.values(ui.team)) {
-  t.logo.onload = () => { t.logo.hidden = false; };
-  t.logo.onerror = () => { t.logo.hidden = true; };
 }
 
 /* ---------- Hjälpare ---------- */
@@ -235,16 +264,54 @@ function fitText(el) {
 }
 
 /* ---------- Start ---------- */
-if (CFG.demo) {
-  render(normalize({
-    time: '17:58', period: 1, gameStatus: '',
-    goals: { home: 6, away: 4 },
-    homeTeamName: 'Torshälla IBK', awayTeamName: 'Onyx IBF',
-    homePenalties: [{ number: 4, time: '01:32' }], awayPenalties: [],
-  }));
-} else {
-  connect();
-  setInterval(watchdog, 1000);
-  watchdog();
+function main() {
+  buildDom();
+  board = $('#board');
+  ui = {
+    clock: $('.clock'),
+    clockLabel: $('.clock-label'),
+    periodNo: $('.period-no'),
+    team: Object.fromEntries(
+      ['home', 'away'].map((t) => {
+        const el = $(`.${t}`);
+        return [t, {
+          logo: $('.logo', el),
+          name: $('.name', el),
+          score: $('.score', el),
+          pens: [...el.querySelectorAll('.pen')],
+        }];
+      })
+    ),
+  };
+  for (const t of Object.values(ui.team)) {
+    t.logo.onload = () => { t.logo.hidden = false; };
+    t.logo.onerror = () => { t.logo.hidden = true; };
+  }
+
+  addEventListener('resize', scaleToWindow);
+  scaleToWindow();
+
+  if (CFG.debug) {
+    dbg = document.createElement('div');
+    dbg.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:9;font:14px monospace;color:#0f0;background:#000c;padding:2px 6px';
+    document.body.appendChild(dbg);
+  }
+
+  ready = true;
+  if (CFG.demo) {
+    render(normalize({
+      time: '17:58', period: 1, gameStatus: '',
+      goals: { home: 6, away: 4 },
+      homeTeamName: 'Torshälla IBK', awayTeamName: 'Onyx IBF',
+      homePenalties: [{ number: 4, time: '01:32' }], awayPenalties: [],
+    }));
+  } else {
+    start(); // startar av sig själv; ett senare wsinit() utifrån är då ofarligt
+    setInterval(watchdog, 1000);
+    watchdog();
+  }
 }
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', main);
+else main();
 })();
