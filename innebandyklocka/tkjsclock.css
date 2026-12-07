@@ -59,18 +59,18 @@ body { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight:
 }
 .pens { position: absolute; left: 7px; top: 680px; width: 365px; list-style: none; }
 .pen {
-  position: relative; height: 70px; margin-bottom: 9px;
+  position: relative; height: 98px; margin-bottom: 12px;
   display: flex; align-items: center; overflow: hidden;
-  background: #141414; border: 2px solid #2b2b2b; border-radius: 10px;
+  background: #141414; border: 2px solid #2b2b2b; border-radius: 12px;
 }
 .pen-no {
-  width: 107px; height: 100%; flex: none; display: flex; align-items: center; justify-content: center;
+  width: 140px; height: 100%; flex: none; display: flex; align-items: center; justify-content: center;
   background: linear-gradient(90deg, var(--red-d), #cc1818);
-  font-size: 54px; font-weight: 800; padding-top: 3px;
+  font-size: 72px; font-weight: 800; padding-top: 4px;
 }
-.pen-time { padding: 3px 0 0 42px; font-size: 54px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pen-time { padding: 4px 0 0 50px; font-size: 72px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pen.empty .pen-no, .pen.empty .pen-time { display: none; }
-.pen.empty::after { content: ''; width: 22px; height: 4px; margin-left: 34px; background: #6b6b6b; }
+.pen.empty::after { content: ''; width: 28px; height: 5px; margin-left: 46px; background: #6b6b6b; }
 .away .pens { left: 15px; }
 
 /* ---------- Mitten: period + tid ---------- */

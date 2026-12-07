@@ -62,8 +62,9 @@ let ready = false;
 let started = false;
 
 /* ---------- Markup (byggs om den saknas) ---------- */
+const MAX_PENALTIES = 2; // platser per lag (servern kapar också till 2 aktiva)
 const pensHtml = () =>
-  '<li class="pen empty"><b class="pen-no"></b><span class="pen-time"></span></li>'.repeat(3);
+  '<li class="pen empty"><b class="pen-no"></b><span class="pen-time"></span></li>'.repeat(MAX_PENALTIES);
 
 const teamHtml = (cls) => `
   <section class="team ${cls}">
@@ -231,7 +232,7 @@ function render(d) {
   }
 }
 
-// Tre platser per lag, i serverns ordning. Tomma platser visar streck.
+// Max två platser per lag, i serverns ordning. Tomma platser visar streck.
 function renderPenalties(rows, penalties, team) {
   const list = (Array.isArray(penalties) ? penalties : [])
     .filter((p) => p.team === team && !p.cardOnly);
