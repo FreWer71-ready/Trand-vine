@@ -6,7 +6,7 @@
 
 :root { --red: #e01b1b; --red-d: #b01212; --gray: #8d8d8d; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; background: #000; overflow: hidden; }
+html, body { height: 100%; background: #000; overflow: hidden; cursor: none; }
 body { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; color: #fff; }
 
 .scoreboard {

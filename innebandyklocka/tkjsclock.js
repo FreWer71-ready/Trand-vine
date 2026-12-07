@@ -5,11 +5,21 @@
 
    URL-parametrar (alla valfria):
      ?host=192.168.1.10  ?ws=9006  ?api=9007   timekeeperns adress/portar
-     ?demo                                      statisk förhandsvisning utan server */
+     ?demo                                      statisk förhandsvisning utan server
+     ?debug                                     visar anslutningsstatus nere till vänster */
+
+(() => {
+'use strict'; // IIFE: inga globala namn som kan krocka med iCasts egen sida
+
+/* Sekretariatets dator — där iCast/timekeepern körs. Klockan ritas på
+   skärmens dator, så "localhost" fungerar bara om båda är samma dator.
+   Ange IP här, eller i adressen med ?host=192.168.x.x */
+const TIMEKEEPER_HOST = 'localhost';
 
 const q = new URLSearchParams(location.search);
 const CFG = {
-  host: q.get('host') || 'localhost',
+  host: q.get('host') || TIMEKEEPER_HOST,
+  debug: q.has('debug'),
   ws: q.get('ws') || 9006,
   api: q.get('api') || 9007,
   clientId: 'Floorball Display',
@@ -48,22 +58,47 @@ scaleToWindow();
 
 /* ---------- Anslutning ---------- */
 let lastMsg = 0;
+let wsUrl = '';
+let msgs = 0;
+
+let dbg = null;
+if (CFG.debug) {
+  dbg = document.createElement('div');
+  dbg.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:9;font:14px monospace;color:#0f0;background:#000c;padding:2px 6px';
+  document.body.appendChild(dbg);
+}
+function status(text) {
+  console.info('[klocka]', wsUrl, text);
+  if (dbg) dbg.textContent = `${wsUrl} · ${text} · ${msgs} medd.`;
+}
 
 function connect() {
   const params = new URLSearchParams({ clientId: CFG.clientId });
-  const socket = new WebSocket(`ws://${CFG.host}:${CFG.ws}?${params}`);
+  wsUrl = `ws://${CFG.host}:${CFG.ws}?${params}`;
+  let socket;
+  try {
+    socket = new WebSocket(wsUrl);
+  } catch (err) {
+    status(`ogiltig adress: ${err.message}`);
+    setTimeout(connect, 5000);
+    return;
+  }
 
+  socket.onopen = () => status('ansluten');
   socket.onmessage = (ev) => {
     try {
       const data = normalize(JSON.parse(ev.data));
       if (!isGameData(data)) return;
       lastMsg = Date.now();
+      msgs += 1;
+      setClass(board, 'stale', false);
       render(data);
+      if (dbg) status('tar emot data');
     } catch (err) {
       console.error('Kunde inte tolka websocket-data', err);
     }
   };
-  socket.onclose = () => setTimeout(connect, 1000);
+  socket.onclose = () => { status('stängd, försöker igen'); setTimeout(connect, 1000); };
   socket.onerror = () => socket.close();
 }
 
@@ -212,3 +247,4 @@ if (CFG.demo) {
   setInterval(watchdog, 1000);
   watchdog();
 }
+})();
