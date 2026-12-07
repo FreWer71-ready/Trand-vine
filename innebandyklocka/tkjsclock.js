@@ -37,6 +37,25 @@ const CFG = {
 };
 const API = `http://${CFG.host}:${CFG.api}`;
 
+/* Lag och loggor från Svensk Innebandy (stats.innebandy.se, säsong 2026/27,
+   Division 2 Herr, serie 44201). Loggan ligger som assets/teams/<id>.png på
+   en ljus platta så den syns mot den mörka tavlan. Ett lag kopplas ihop med
+   sitt klartextnamn från timekeepern (gemener, utan accenter). Okända lag
+   faller tillbaka på timekeeperns egen GetTeamLogo. Lägg till fler lag här. */
+const TEAMS = [
+  { id: 4133, name: 'IFK Gnesta', short: 'Gnesta' },
+  { id: 4128, name: 'Katrineholms IBF', short: 'Katrin' },
+  { id: 18551, name: 'Nykvarns IF U-lag', short: 'Nykvar' },
+  { id: 4146, name: 'Onyx IBS', short: 'Onyx' },
+  { id: 4138, name: 'Strängnäs IBK U', short: 'Sträng' },
+  { id: 18552, name: 'Telge SIBK', short: 'Telge' },
+  { id: 18553, name: 'Torshälla IBK', short: 'Torshä' }
+];
+const normName = (s) => String(s ?? '').toLowerCase().normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const TEAM_BY_NAME = new Map(TEAMS.flatMap((t) => [[normName(t.name), t], [normName(t.short), t]]));
+const findTeam = (name) => (name ? TEAM_BY_NAME.get(normName(name)) ?? null : null);
+
 let board = null; // sätts i main() när DOM finns
 let ui = null;
 let ready = false;
@@ -203,9 +222,11 @@ function render(d) {
 
   for (const t of ['home', 'away']) {
     const el = ui.team[t];
-    setText(el.name, (d[`${t}TeamName`] ?? d[`${t}Team`] ?? (t === 'home' ? 'HEMMA' : 'BORTA')).toUpperCase(), true);
+    const given = d[`${t}TeamName`] ?? d[`${t}Team`];
+    const known = findTeam(given);
+    setText(el.name, String(known?.name ?? given ?? (t === 'home' ? 'HEMMA' : 'BORTA')).toUpperCase(), true);
     setText(el.score, d.score?.[t] ?? 0);
-    setLogo(el.logo, t, d[`${t}TeamId`]);
+    setLogo(el.logo, known, d[`${t}TeamId`]);
     renderPenalties(el.pens, d.penalties, t);
   }
 }
@@ -223,14 +244,24 @@ function renderPenalties(rows, penalties, team) {
   });
 }
 
-/* Emblem via GetTeamLogo. <img> döljs tills den laddats och vid 404 (laget
-   har ingen logga) — lagnamnet står ändå i klartext. */
-function setLogo(img, team, teamId) {
-  const url = CFG.demo
-    ? new URL(`assets/demo-${team}.png`, SCRIPT_BASE || location.href).href
-    : teamId ? `${API}/GetTeamLogo?teamId=${encodeURIComponent(teamId)}` : '';
-  if (img.dataset.src === url) return;
-  img.dataset.src = url;
+/* Emblem: först den lokala bilden (om laget finns i TEAMS), sedan timekeeperns
+   GetTeamLogo. <img> döljs tills en källa laddats; saknas alla är den dold —
+   lagnamnet står ändå i klartext. */
+function setLogo(img, known, teamId) {
+  const urls = [];
+  if (known) urls.push(new URL(`assets/teams/${known.id}.png`, SCRIPT_BASE || location.href).href);
+  if (teamId) urls.push(`${API}/GetTeamLogo?teamId=${encodeURIComponent(teamId)}`);
+  const key = urls.join('|');
+  if (img.dataset.key === key) return;
+  img.dataset.key = key;
+  img._urls = urls;
+  img._i = -1;
+  nextLogo(img);
+}
+
+function nextLogo(img) {
+  img._i += 1;
+  const url = img._urls[img._i];
   img.hidden = true;
   if (url) img.src = url; else img.removeAttribute('src');
 }
@@ -285,7 +316,7 @@ function main() {
   };
   for (const t of Object.values(ui.team)) {
     t.logo.onload = () => { t.logo.hidden = false; };
-    t.logo.onerror = () => { t.logo.hidden = true; };
+    t.logo.onerror = () => nextLogo(t.logo);
   }
 
   addEventListener('resize', scaleToWindow);
@@ -302,7 +333,7 @@ function main() {
     render(normalize({
       time: '17:58', period: 1, gameStatus: '',
       goals: { home: 6, away: 4 },
-      homeTeamName: 'Torshälla IBK', awayTeamName: 'Onyx IBF',
+      homeTeamName: 'Torshälla IBK', awayTeamName: 'Onyx IBS',
       homePenalties: [{ number: 4, time: '01:32' }], awayPenalties: [],
     }));
   } else {
