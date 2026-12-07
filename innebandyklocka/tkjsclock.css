@@ -1,0 +1,123 @@
+/* Innebandyklocka 1536x1024 — mått i designpixlar. Hela tavlan är en fast
+   scen som JS skalar till fönstret (mobil → LED-panel), se fit() i JS. */
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url('fonts/barlow-condensed-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url('fonts/barlow-condensed-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url('fonts/barlow-condensed-latin-800-normal.woff2') format('woff2'); }
+
+:root { --red: #e01b1b; --red-d: #b01212; --gray: #8d8d8d; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #000; overflow: hidden; }
+body { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; color: #fff; }
+
+.scoreboard {
+  position: absolute; left: 50%; top: 50%;
+  width: 1536px; height: 1024px; margin: -512px 0 0 -768px;
+  transform-origin: center; /* scale sätts av JS */
+  overflow: hidden;
+  background:
+    linear-gradient(135deg, rgba(190,20,20,.75) 0, rgba(190,20,20,0) 17%),
+    linear-gradient(315deg, rgba(190,20,20,.7) 0, rgba(190,20,20,0) 20%),
+    linear-gradient(115deg, transparent 88%, rgba(150,15,15,.35) 93%, transparent 97%),
+    linear-gradient(180deg, #0b0b0b, #050505);
+}
+
+.sponsor { position: absolute; mix-blend-mode: screen; }
+.sponsor-top { left: 516px; top: 91px; width: 508px; }
+.sponsor-bottom { left: 578px; top: 827px; width: 378px; }
+
+/* ---------- Lagkolumner (387 bred) ---------- */
+.team { position: absolute; top: 0; width: 387px; height: 1024px; }
+.home { left: 63px; }
+.away { left: 1086px; }
+
+.logo { position: absolute; left: 20px; top: 60px; width: 347px; height: 170px; object-fit: contain; }
+
+.name {
+  position: absolute; left: -16px; top: 236px; width: 419px; height: 80px;
+  font-size: 70px; line-height: 80px; font-weight: 700; text-align: center;
+  text-transform: uppercase; white-space: nowrap; letter-spacing: .5px;
+}
+.underline {
+  position: absolute; left: 50px; top: 322px; width: 287px; height: 4px;
+  background: linear-gradient(90deg, transparent, var(--red) 18%, var(--red) 82%, transparent);
+}
+
+.score {
+  position: absolute; left: 0; top: 357px; width: 387px; height: 250px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 272px; line-height: 1; font-weight: 700; padding-bottom: 19px;
+  border: 3px solid var(--red); border-radius: 20px;
+  background: linear-gradient(180deg, #0d0d0d, #131313);
+  box-shadow: 0 0 20px rgba(224,27,27,.45), inset 0 0 26px rgba(224,27,27,.2);
+  font-variant-numeric: tabular-nums;
+}
+
+.pen-title {
+  position: absolute; left: 22px; top: 632px;
+  font-size: 34px; line-height: 40px; font-weight: 600; letter-spacing: 1px; color: var(--gray);
+}
+.pens { position: absolute; left: 7px; top: 680px; width: 365px; list-style: none; }
+.pen {
+  position: relative; height: 70px; margin-bottom: 9px;
+  display: flex; align-items: center; overflow: hidden;
+  background: #141414; border: 2px solid #2b2b2b; border-radius: 10px;
+}
+.pen-no {
+  width: 107px; height: 100%; flex: none; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(90deg, var(--red-d), #cc1818);
+  font-size: 54px; font-weight: 800; padding-top: 3px;
+}
+.pen-time { padding: 3px 0 0 42px; font-size: 54px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pen.empty .pen-no, .pen.empty .pen-time { display: none; }
+.pen.empty::after { content: ''; width: 22px; height: 4px; margin-left: 34px; background: #6b6b6b; }
+.away .pens { left: 15px; }
+
+/* ---------- Mitten: period + tid ---------- */
+.center { position: absolute; left: 0; top: 0; width: 1536px; height: 1024px; pointer-events: none; }
+.period {
+  position: absolute; left: 491px; top: 252px; width: 556px; height: 46px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 40px; font-weight: 600; letter-spacing: 6px; color: var(--gray); padding-left: 6px;
+}
+.period-no {
+  position: absolute; left: 491px; top: 296px; width: 556px; height: 120px;
+  text-align: center; font-size: 142px; line-height: 120px; font-weight: 700; color: var(--red);
+}
+.period-no::before, .period-no::after {
+  content: ''; position: absolute; top: 64px; width: 105px; height: 2px;
+}
+.period-no::before { left: 79px; background: linear-gradient(90deg, transparent, var(--red-d)); }
+.period-no::after { right: 79px; background: linear-gradient(270deg, transparent, var(--red-d)); }
+
+.clock-box {
+  position: absolute; left: 491px; top: 430px; width: 556px; height: 297px;
+  border: 3px solid var(--red); border-radius: 20px;
+  background: linear-gradient(180deg, #0b0b0b, #121212);
+  box-shadow: 0 0 20px rgba(224,27,27,.4), inset 0 0 26px rgba(224,27,27,.16);
+}
+.clock-box::after {
+  content: ''; position: absolute; left: 25%; right: 25%; bottom: -2px; height: 3px;
+  background: linear-gradient(90deg, transparent, #ff4a4a, transparent); filter: blur(1px);
+}
+.clock-label {
+  position: absolute; left: 0; right: 0; top: 22px; height: 40px;
+  text-align: center; font-size: 36px; line-height: 40px; font-weight: 600; letter-spacing: 5px; color: var(--gray);
+  white-space: nowrap;
+}
+.clock {
+  position: absolute; left: 12px; right: 12px; top: 49px; height: 220px;
+  text-align: center; font-size: 228px; line-height: 220px; font-weight: 700; white-space: nowrap;
+  font-variant-numeric: tabular-nums; letter-spacing: -2px;
+}
+
+/* ---------- Lägen ---------- */
+/* Ingen data på >5 s: klockan skuggas så en frusen tid aldrig ser levande ut. */
+.scoreboard.stale .clock { opacity: .3; }
+
+/* Lokal tid (ingen match): bara klockan + sponsorer. */
+.scoreboard.time-only .team,
+.scoreboard.time-only .period,
+.scoreboard.time-only .period-no,
+.scoreboard.time-only .clock-label { display: none; }
+.scoreboard.time-only .clock-box { left: 168px; width: 1200px; top: 300px; height: 380px; }
+.scoreboard.time-only .clock { top: 70px; height: 260px; font-size: 330px; line-height: 260px; }
